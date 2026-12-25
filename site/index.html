@@ -29,7 +29,7 @@
 </main>
 
 <main id="menu" class="screen" inert>
-  <header><span class="brand">Skysong</span><span><button class="install quiet" hidden>Install</button><button id="setBtn" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button></span></header>
+  <header><span class="brand">Skysong</span><span><span id="stars" role="img" hidden></span><button class="install quiet" hidden>Install</button><button id="setBtn" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button></span></header>
   <button id="prev" class="icon side" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button id="next" class="icon side" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
   <section class="foot">
@@ -70,7 +70,8 @@
   <button id="calBtn" class="secondary">Sync by tapping</button><p id="calMsg" role="status"></p>
   <label class="tog"><span>Vibration<small>Android only</small></span><input id="sHap" type="checkbox"></label>
   <label class="tog"><span>Calmer visuals<small>No shaking, softer flashes</small></span><input id="sCalm" type="checkbox"></label>
-  <p class="offline" hidden>Saved on this device. Plays without internet.</p>
+  <dl id="sStats"></dl>
+  <p class="offline" hidden>Game and progress are saved on this device. No internet or account needed.</p>
   <button class="primary" data-close>Done</button>
 </dialog>
 <dialog id="howto"><h2>Install Skysong</h2>

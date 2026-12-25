@@ -126,7 +126,15 @@ const INST = {
   pizz: (m, d, sr) => { const s = string({ len: 1, bright: .4, t60: .7 }, m, d, sr); return mix([[norm([s], sr), .9], [norm(sub({ osc: [{ t: 'saw' }, { t: 'saw', c: 6 }], mono: 1, a: .012, d: .16, s: .12, r: .16, fc: 900, fe: 1400, fd: .1, q: 1.2, key: .5 }, m, d, sr), sr), .6]]); },
   marcato: (m, d, sr) => sub({ osc: [{ t: 'saw', n: 5, det: 15 }, { t: 'saw', x: .5, n: 2, det: 8, g: .6 }], a: .018, d: .2, s: .55, r: .3, fc: 1700, fe: 2600, fa: .02, fd: .16, q: .8, key: .3 }, m, d, sr),
   brass: (m, d, sr) => sub({ osc: [{ t: 'saw', n: 5, det: 13 }, { t: 'saw', x: .5, n: 3, det: 10, g: .9 }, { t: 'sq', x: .5, g: .2 }], a: .01, d: .25, s: .7, r: .28, fc: 1500, fe: 5600, fa: .015, fd: .15, q: 1.1, key: .25, drive: 1.3, bend: -1 }, m, d, sr),
+  cowbell: (m, d, sr) => { const s = sub({ osc: [{ t: 'sq' }, { t: 'sq', x: 1.483, g: .55 }, { t: 'sq', x: 2, g: .3 }], mono: 1, a: .001, d: .16, s: .12, r: .22, fc: 2600, fe: 5000, fd: .05, q: 1.3, key: .5, drive: 1.6 }, m, Math.min(d, .5), sr); const f = new SVF(); f.set(hz(m) * .8, .8, sr); for (let i = 0; i < s[0].length; i++) s[0][i] = f.hp(s[0][i]); return s; },
+  marimba: (m, d, sr) => fm({ ring: 1, len: 1.3, a: .001, click: .12, ops: [{ x: 1, g: 1, d: .42, i: .5, mx: 4, id: .03 }, { x: 3.93, g: .32, d: .1, pan: .4 }, { x: 9.2, g: .14, d: .035, pan: -.4 }, { x: 2, g: .2, d: .25, det: .002 }] }, m, d, sr),
+  vox: (m, d, sr) => { // chopped "ah": saws through moving vowel formants
+    const s = sub({ osc: [{ t: 'saw', n: 3, det: 9 }, { t: 'sq', pw: .3, g: .35 }], width: .5, a: .012, d: .4, s: .7, r: .26, fc: 5200, fe: 2500, fd: .1, q: .7, key: .15, vib: .005, bend: -1.6 }, m, d, sr);
+    for (const c of s) { const F = [new SVF(), new SVF(), new SVF()]; for (let i = 0; i < c.length; i++) { if (i % 32 === 0) { const u = Math.min(1, i / sr / .09); F[0].set(420 + 430 * u, 5, sr); F[1].set(2100 - 850 * u, 6, sr); F[2].set(2900, 7, sr); } const x = c[i]; c[i] = x * .22 + F[0].bp(x) + F[1].bp(x) * .8 + F[2].bp(x) * .45; } }
+    return s; },
+  clav: (m, d, sr) => sub({ osc: [{ t: 'sq', pw: .18 }, { t: 'saw', g: .5, c: 5 }], a: .001, d: .09, s: 0, r: .14, fc: 900, fe: 4200, fd: .05, q: 2.4, key: .3 }, m, d, sr),
   // band
+  b808: (m, d, sr) => sub({ mono: 1, osc: [{ t: 'sin' }, { t: 'tri', g: .22 }], a: .003, d: .7, s: .35, r: .16, fc: 1600, fe: 900, fd: .06, drive: 2.6, bend: 7 }, m, d, sr),
   round: (m, d, sr) => sub({ mono: 1, osc: [{ t: 'sin' }, { t: 'tri', g: .5 }, { t: 'saw', g: .28 }], a: .005, d: .4, s: .7, r: .1, fc: 500, fe: 900, fd: .1, drive: 1.5 }, m, d, sr),
   saw: (m, d, sr) => sub({ mono: 1, osc: [{ t: 'saw' }, { t: 'saw', c: 9, g: .7 }, { t: 'sin', g: 1 }], a: .003, d: .22, s: .55, r: .07, fc: 420, fe: 2600, fd: .09, q: 1.6, drive: 1.2 }, m, d, sr),
   reese: (m, d, sr) => sub({ mono: 1, osc: [{ t: 'saw', c: -14, g: .7 }, { t: 'saw', c: 14, g: .7 }, { t: 'sin', g: 1.3 }], a: .008, d: .6, s: .8, r: .1, fc: 620, fe: 700, fd: .2, q: 1.2, drive: 1.4 }, m, d, sr),
@@ -142,7 +150,7 @@ const INST = {
 function perc(len, sr, fn) { const n = Math.floor(len * sr), a = new Float32Array(n); fn(a, n); return a; }
 const KIT = {
   house: { kp: 1, kd: .26, kb: 1.6, sb: 1 }, lofi: { kp: .8, kd: .2, kb: 1.1, sb: .55, dull: 1 }, wave: { kp: 1, kd: .22, kb: 1.5, sb: .9, gate: 1 },
-  dnb: { kp: 1.2, kd: .16, kb: 1.9, sb: 1.2 }, trap: { kp: .9, kd: .42, kb: 1.8, sb: 1 }, euro: { kp: 1.15, kd: .24, kb: 2.8, sb: 1 }, boss: { kp: 1, kd: .3, kb: 2.4, sb: .9, gate: 1 },
+  phonk: { kp: .95, kd: .3, kb: 3.4, sb: .9 }, dnb: { kp: 1.2, kd: .16, kb: 1.9, sb: 1.2 }, trap: { kp: .9, kd: .42, kb: 1.8, sb: 1 }, euro: { kp: 1.15, kd: .24, kb: 2.8, sb: 1 }, boss: { kp: 1, kd: .3, kb: 2.4, sb: .9, gate: 1 },
 };
 const DRUMS = {
   kick: (k, sr) => [perc(k.kd * 2.4, sr, (a, n) => { let p = 0; for (let i = 0; i < n; i++) { const t = i / sr; p += (47 * k.kp + 150 * Math.exp(-t / .022) + 260 * Math.exp(-t / .004)) / sr; a[i] = Math.tanh(Math.sin(TAU * p) * k.kb * 1.4) * Math.exp(-((t / k.kd) ** 1.6)) + rnd() * .25 * Math.exp(-t / .0025); } })],
@@ -158,10 +166,11 @@ const DRUMS = {
   // interface / feedback
   thud: (k, sr) => [perc(.13, sr, (a, n) => { const f = new SVF(); f.set(480, 1.2, sr); for (let i = 0; i < n; i++) { const t = i / sr; a[i] = (f.lp(rnd()) * 1.6 + Math.sin(TAU * (120 - 200 * t) * t) * .6) * Math.exp(-t / .03); } })],
   tick: (k, sr) => [perc(.05, sr, (a, n) => { for (let i = 0; i < n; i++) { const t = i / sr; a[i] = Math.sin(TAU * 1760 * t) * Math.exp(-t / .01); } })],
+  whoosh: (k, sr) => { const mk = () => perc(.34, sr, (a, n) => { const f = new SVF(); for (let i = 0; i < n; i++) { const u = i / n; if (i % 32 === 0) f.set(900 + 6500 * u, 1.8, sr); a[i] = f.bp(rnd()) * Math.sin(Math.PI * u) ** 2; } }); return [mk(), mk()]; },
   nova: (k, sr) => { const mk = (pan) => perc(2.4, sr, (a, n) => { for (let j = 0; j < 14; j++) { const f = hz(72 + [0, 4, 7, 12, 16, 19, 24][j % 7] + (j > 6 ? 12 : 0)), o = Math.floor(j * .045 * sr), g = .5 + .5 * Math.sin(j * 2 + pan); for (let i = 0; i + o < n; i++) { const t = i / sr; a[i + o] += Math.sin(TAU * f * t) * Math.exp(-t / .35) * g * .3; } } }); return [mk(0), mk(2)]; },
   rain: (k, sr) => { const mk = () => { const n = sr * 4, a = new Float32Array(n), f = new SVF(); f.set(2600, .6, sr); for (let i = 0; i < n; i++) a[i] = f.lp(rnd()) * .25; for (let j = 0; j < 260; j++) { const o = Math.floor((rnd() + 1) / 2 * (n - 900)), g = (rnd() + 1) * .25, w = 1500 + 2500 * (rnd() + 1); for (let i = 0; i < 900; i++) a[o + i] += Math.sin(TAU * w * i / sr) * Math.exp(-i / 110) * g; } for (let i = 0; i < 2000; i++) { const u = i / 2000; a[i] = a[i] * u + a[n - 2000 + i] * (1 - u); } return a.slice(0, n - 2000); }; return [mk(), mk()]; },
 };
-const LEVEL = { kick: .95, snare: .8, clap: .75, hat: .6, open: .55, jingle: .5, tom: .9, crash: .5, boom: .8, riser: .5, thud: .5, tick: .4, nova: .5, rain: .3 };
+const LEVEL = { kick: .95, snare: .8, clap: .75, hat: .6, open: .55, jingle: .5, tom: .9, crash: .5, boom: .8, riser: .5, thud: .5, tick: .4, whoosh: .4, nova: .5, rain: .3 };
 
 export const isDrum = (i) => i in DRUMS;
 export function render({ i, m, d, kit }, sr) {

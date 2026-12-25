@@ -7,8 +7,8 @@ const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelect
 const fmt = (n) => Math.round(n).toLocaleString('en-US');
 const store = { get(k, d) { try { return JSON.parse(localStorage.getItem('skysong.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('skysong.' + k, JSON.stringify(v)); } catch { /* private mode */ } } };
 const settings = { offset: 0, speed: 1, haptics: true, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get('settings', {}) };
-const best = store.get('best', {});
-let song = Math.min(SONGS.length - 1, store.get('song', 0)), diff = store.get('diff', 0), screen = 'title', gfx;
+const best = store.get('best', {}), stats = { stars: 0, runs: 0, combo: 0, ...store.get('stats', {}) };
+let song = Math.max(0, SONGS.findIndex((s) => s.id === store.get('song', ''))), diff = store.get('diff', 0), screen = 'title', gfx;
 
 const audio = new AudioEngine();
 try { gfx = new Gfx($('#view')); } catch (e) { $('#boot').textContent = 'Skysong needs WebGL 2, which this browser does not offer. Please update it or try another one.'; throw e; }
@@ -28,6 +28,7 @@ const ui = {
   nova(on) { document.body.classList.toggle('nova', on); if (on) ui.layer('Supernova ×2'); },
   layer(t) { const e = $('#layer'); e.textContent = t; pop(e); },
   hint(t, ms) { const e = $('#hint'); clearTimeout(hintT); e.textContent = t; e.classList.toggle('on', !!t); if (ms) hintT = setTimeout(() => ui.hint(''), ms); },
+  learned: () => store.set('settings', settings),
   finish: (r) => results(r),
 };
 const game = new Game(audio, gfx, ui, settings);
@@ -40,7 +41,16 @@ function paintMenu() {
   $('#mTitle').textContent = s.title; $('#mFrom').textContent = s.from === 'Original' ? 'Skysong original' : `${s.from}, ${s.by}`; $('#mGenre').textContent = s.genre;
   $('#mLevel').textContent = '●'.repeat(s.level) + '○'.repeat(5 - s.level); $('#mLevel').setAttribute('aria-label', `Difficulty ${s.level} of 5`);
   pop($('#card'), 'swap'); paintBest(); $$('#dots button').forEach((d, i) => d.setAttribute('aria-current', i === song));
-  store.set('song', song);
+  store.set('song', SONGS[song].id); nearby();
+}
+// everything the player has earned lives in localStorage; bank it whenever a run stops, finished or not
+function bank() {
+  if (!game.sky || game.banked) return; game.banked = true; if (game.auto) return;
+  stats.stars += game.sky.filter((n) => n.st === 1).length; stats.combo = Math.max(stats.combo, game.best); store.set('stats', stats); store.set('open', null); paintStats();
+}
+function paintStats() {
+  const v = Object.values(best); $('#stars').textContent = '★ ' + fmt(stats.stars); $('#stars').setAttribute('aria-label', fmt(stats.stars) + ' stars lit'); $('#stars').hidden = !stats.stars;
+  $('#sStats').innerHTML = [['Stars lit', fmt(stats.stars)], ['Songs finished', fmt(stats.runs)], ['Best combo', fmt(stats.combo)], ['S ranks', `${v.filter((b) => b.rank === 'S').length} of ${SONGS.length * DIFFS.length}`]].map(([k, x]) => `<div><dt>${k}</dt><dd>${x}</dd></div>`).join('');
 }
 function paintBest() {
   const b = best[key()]; $('#mBest').innerHTML = b ? `<b>${b.rank}</b> ${fmt(b.score)}${b.full ? ' <i>Full combo</i>' : ''}` : 'Not played yet';
@@ -76,7 +86,7 @@ async function play(auto = false) {
   const prog = (v) => { $('#ring').style.setProperty('--v', v); $('#loadPct').textContent = Math.round(v * 100) + '%'; };
   try { prog(0); await audio.unlock(); await Promise.all([game.prepare(SONGS[song], DIFFS[diff], auto, prog), art(SONGS[song])]); }
   catch (e) { console.error(e); starting = false; show('menu'); toast('Could not start the sound engine. Please try again.'); return; }
-  starting = false; pos = song; document.body.classList.remove('nova'); document.body.classList.toggle('auto', auto); show('play'); game.start(); lockWake();
+  starting = false; pos = song; document.body.classList.remove('nova'); document.body.classList.toggle('auto', auto); show('play'); game.start(); game.banked = false; lockWake();
   if (document.hidden) pause();
 }
 function pause() { if (screen !== 'play' || !game.active || game.done) return; ui.hint(''); game.paused = true; audio.held = true; audio.ctx.suspend(); show('pause'); $('#pName').textContent = SONGS[song].title; }
@@ -87,9 +97,10 @@ async function resume() {
   if (screen !== 'play' || run !== resumeRun) return;
   ui.hint(''); audio.held = false; await audio.ctx.resume(); game.down.clear(); for (let l = 0; l < 4; l++) game.letGo(l); game.paused = false; lockWake();
 }
-async function quit(to) { game.end(true); game.paused = false; audio.held = false; await audio.ctx.resume(); wake?.release?.(); document.body.classList.remove('nova'); if (to === 'again') play(game.auto); else { show('menu'); paintMenu(); } }
+async function quit(to) { bank(); game.end(true); game.paused = false; audio.held = false; await audio.ctx.resume(); wake?.release?.(); document.body.classList.remove('nova'); if (to === 'again') play(game.auto); else { show('menu'); paintMenu(); } }
 const field = $('#play');
-field.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; e.preventDefault(); game.pointerDown(e.pointerId, e.clientX, e.timeStamp); });
+field.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) return; e.preventDefault(); game.pointerDown(e.pointerId, e.clientX, e.clientY, e.timeStamp); });
+addEventListener('pointermove', (e) => { if (game.active) game.pointerMove(e.pointerId, e.clientX, e.clientY); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => game.pointerUp(e.pointerId));
 const KEYS = { KeyD: 0, KeyF: 1, KeyJ: 2, KeyK: 3, ArrowLeft: 0, ArrowDown: 1, ArrowUp: 2, ArrowRight: 3 };
 addEventListener('keydown', (e) => {
@@ -101,11 +112,15 @@ addEventListener('keydown', (e) => {
   else if (screen === 'title' && (e.code === 'Enter' || e.code === 'Space') && e.target === document.body) enter();
 });
 addEventListener('keyup', (e) => game.pointerUp(e.code));
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); if (screen === 'menu') stopPreview(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (game.active) bankLater(); pause(); if (screen === 'menu') stopPreview(); } });
+
+// the system may kill a backgrounded app without warning, so note what is at stake
+function bankLater() { if (!game.auto && !game.banked) store.set('open', { stars: game.sky.filter((n) => n.st === 1).length, combo: game.best }); }
+{ const o = store.get('open', null); if (o) { stats.stars += o.stars; stats.combo = Math.max(stats.combo, o.combo); store.set('stats', stats); store.set('open', null); } }
 
 // ------------------------------------------------------------------ results
 async function results(r) {
-  game.end(); wake?.release?.(); document.body.classList.remove('nova'); show('result');
+  if (!game.auto) stats.runs++; bank(); game.end(); wake?.release?.(); document.body.classList.remove('nova'); show('result');
   const s = SONGS[song], b = best[key()], auto = game.auto, record = !auto && (!b || r.score > b.score);
   if (!auto) { best[key()] = { score: Math.max(r.score, b?.score || 0), rank: record ? r.rank : b.rank, full: r.full || !!b?.full }; store.set('best', best); }
   $('#rTitle').textContent = s.title; $('#rDiff').textContent = auto ? 'Listening mode' : DIFFS[diff].name; $('#rRank').textContent = auto ? '♪' : r.rank; $('#rRank').dataset.r = r.rank;
@@ -117,10 +132,11 @@ async function results(r) {
 // the finished constellation, also used for the share picture
 function drawSky(cv, share, box) {
   const d = share ? 1 : Math.min(3, devicePixelRatio || 1); if (!share) { cv.width = cv.clientWidth * d; cv.height = cv.clientHeight * d; }
-  const c = cv.getContext('2d'), [X, Y, W, H] = box || [0, 0, cv.width, cv.height], N = game.comp.notes, end = N[N.length - 1].t, first = N[0].t, rows = 3, s = game.song;
-  const col = (n) => s.colors[Math.min(3, Math.floor((n.m - game.lo) / (game.hi - game.lo + .1) * 4))]; let prev = null; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  // solo notes can fall outside the melody's range, hence the clamping in at()
+  const c = cv.getContext('2d'), [X, Y, W, H] = box || [0, 0, cv.width, cv.height], N = game.sky, end = N[N.length - 1].t, first = N[0].t, rows = 3, s = game.song;
+  const at = (n) => Math.max(0, Math.min(.999, (n.m - game.lo) / (game.hi - game.lo + .1))), col = (n) => s.colors[Math.floor(at(n) * 4)]; let prev = null; c.save(); c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
   for (const n of N) {
-    const u = (n.t - first) / (end - first + .01) * rows, row = Math.floor(u), x = X + W * (.05 + (u - row) * .9), y = Y + H * ((row + .88 - .76 * (n.m - game.lo) / (game.hi - game.lo)) / rows), k = W / 360;
+    const u = (n.t - first) / (end - first + .01) * rows, row = Math.floor(u), x = X + W * (.05 + (u - row) * .9), y = Y + H * ((row + .88 - .76 * at(n)) / rows), k = W / 360;
     if (n.st === 1) {
       if (prev && prev.row === row) { c.strokeStyle = col(n); c.globalAlpha = .55; c.lineWidth = 1.3 * k; c.beginPath(); c.moveTo(prev.x, prev.y); c.lineTo(x, y); c.stroke(); }
       const r = (1.9 + n.w * .5) * k, g = c.createRadialGradient(x, y, 0, x, y, r * 2); g.addColorStop(0, '#fff'); g.addColorStop(.3, '#fff'); g.addColorStop(.42, col(n) + 'c0'); g.addColorStop(1, col(n) + '00'); c.globalAlpha = 1; c.fillStyle = g; c.beginPath(); c.arc(x, y, r * 2, 0, 7); c.fill(); prev = { x, y, row };
@@ -163,6 +179,8 @@ addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt 
 if ('serviceWorker' in navigator) {
   const first = !navigator.serviceWorker.controller;
   navigator.serviceWorker.register('./sw.js').then(() => navigator.serviceWorker.ready).then(() => { $$('.offline').forEach((e) => { e.hidden = false; }); if (first) { if (screen === 'menu') toast('Saved for offline play'); else savedNote = true; } }).catch((e) => console.warn('offline mode unavailable', e));
+  // a new version took over: switch to it, but never in the middle of something
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!first && screen === 'title') location.reload(); });
   navigator.storage?.persist?.().catch(() => {});
 }
 let toastT; function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 2600); }
@@ -177,6 +195,11 @@ for (const n of ['pointerdown', 'touchend', 'click']) addEventListener(n, () => 
 addEventListener('contextmenu', (e) => e.preventDefault()); addEventListener('resize', () => gfx.resize());
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 
+// only worlds within reach of a swipe stay in graphics memory
+async function nearby() {
+  SONGS.forEach((s, i) => { if (Math.abs(i - song) > 3) gfx.drop(s.id); });
+  for (const d of [0, 1, -1, 2, -2]) { const s = SONGS[song + d]; if (s) await art(s).catch(() => {}); }
+}
 const art = (s) => gfx.loadArt(s.id, `./art/${s.id}.webp`, s.hz);
 let lastP = 0, tilt = 0;
 function loop(p) {
@@ -197,9 +220,9 @@ function loop(p) {
   gfx.frame({ time, energy: 0, nova: 0, calm: settings.calm, ...st });
 }
 (async () => {
-  show('title'); paintSettings();
+  show('title'); paintSettings(); paintStats();
   await gfx.loadArt('title', './art/title.webp', .52); $('#boot').remove(); document.body.classList.add('up'); requestAnimationFrame(loop);
-  for (const s of [SONGS[song], ...SONGS]) await art(s); // everything else streams in behind the title
+  await nearby();
 })().catch((e) => { console.error(e); const b = $('#boot'); if (b) b.textContent = 'Could not load. Check your connection and reload.'; });
 
 window.__sky = { game, audio, gfx, SONGS, play, show }; // handy in the console
