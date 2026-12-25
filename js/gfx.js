@@ -5,7 +5,7 @@ in vec2 p; out vec2 v; void main(){ v=p*.5+.5; gl_Position=vec4(p,0.,1.); }`;
 
 const WORLD = `#version 300 es
 precision highp float; in vec2 v; out vec4 o;
-uniform sampler2D A,B; uniform float play,mixv,hzA,hzB,vp,asp,time,beat,energy,vivid,nova,slide,calm,rays; uniform vec3 glow,hit;
+uniform sampler2D A,B; uniform float play,roll,mixv,hzA,hzB,vp,asp,time,beat,energy,vivid,nova,slide,calm,rays; uniform vec3 glow,hit;
 float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float n(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
 vec3 img(sampler2D t,vec2 u,float hz){ return texture(t,u).rgb; }
@@ -27,7 +27,7 @@ vec3 world(sampler2D t,float hz,vec2 q){
   return base*.75+re*(.62*exp(-q.y*2.1)+.05)*(1.+.5*beat*(1.-calm));
 }
 void main(){
-  vec2 q=vec2((v.x-.5)*asp,(1.-v.y)-vp);
+  vec2 q=vec2((v.x-.5)*asp,(1.-v.y)-vp); float pv=.81-vp; q.y-=pv; q=mat2(cos(roll),-sin(roll),sin(roll),cos(roll))*q; q.y+=pv;
   vec3 a=world(A,hzA,q+vec2(slide*.25,0.)); vec3 c=a;
   if(mixv>.001) c=mix(a,world(B,hzB,q+vec2((slide-1.)*.25,0.)),smoothstep(0.,1.,mixv));
   float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l)*vec3(.82,.88,1.05),c,.45+.72*vivid+.2*nova);
@@ -65,6 +65,8 @@ void main(){
   else if(T==8){ vec2 p=vec2(v.x*s.y,v.y); float d=box(p,vec2(s.y-.12,.84),.62); float px=fwidth(d);
     float ln=smoothstep(.13+px,.0,abs(d+.06)); a=ln*.95+smoothstep(px,-px,d)*(.1+.5*s.z); c=mix(c,vec3(1.),ln*.35+s.z*.5); }
   else if(T==9){ a=smoothstep(1.,.97,abs(v.y))*(.7); a*=smoothstep(1.,.7,abs(v.x)); }
+  else if(T==10){ // two chasing chevrons pointing along +x
+    float m=0.; for(int i=0;i<2;i++){ float off=float(i)*.62-.42; float d=abs(v.x-off+abs(v.y)*.75-.2); float on=.55+.45*sin(time*9.-float(i)*1.5); m=max(m,smoothstep(.2,.1,d)*smoothstep(.78,.7,abs(v.y))*on); } a=m; }
   a=max(a,0.)*k.a; o=vec4(c*a,a*(1.-add));
 }`;
 const DOWN = `#version 300 es
@@ -118,6 +120,7 @@ export class Gfx {
   async loadArt(id, url, hz) {
     if (this.tex.has(id)) return; const im = new Image(); im.src = url; await im.decode(); if (!this.tex.has(id)) this.upload(id, im, hz);
   }
+  drop(id) { const t = this.tex.get(id); if (t) { this.gl.deleteTexture(t.t); this.tex.delete(id); } }
   resize(force) {
     const w = this.cv.clientWidth || innerWidth, h = this.cv.clientHeight || innerHeight;
     let d = Math.min(devicePixelRatio || 1, 2.5); d = Math.min(d, Math.sqrt(2.4e6 / (w * h))) * this.scale;
@@ -149,7 +152,7 @@ export class Gfx {
   }
   frame(st) {
     if (this.lost) { this.q = 0; return; }
-    const gl = this.gl, P = this.pr, F = this.fb, A = this.tex.get(st.a) || this.tex.values().next().value; if (!A) { this.q = 0; return; }
+    const gl = this.gl, P = this.pr, F = this.fb, A = this.tex.get(st.a) || this.tex.get(st.b) || this.tex.values().next().value; if (!A) { this.q = 0; return; }
     const B = this.tex.get(st.b) || A;
     const full = (pr, fb, tex, un) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, fb ? fb.f : null); gl.viewport(0, 0, fb ? fb.w : this.cv.width, fb ? fb.h : this.cv.height); gl.useProgram(pr.p); gl.bindVertexArray(this.vaoF);
@@ -158,7 +161,7 @@ export class Gfx {
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     gl.disable(gl.BLEND);
-    full(P.world, F.s, [A.t, B.t], { mixv: st.mix || 0, hzA: A.hz, hzB: B.hz, vp: st.vp, asp: this.w / this.h, time: st.time, play: st.play || 0, beat: st.beat, energy: st.energy, vivid: st.vivid, nova: st.nova, slide: st.slide || 0, calm: st.calm ? 1 : 0, rays: this.scale > .6 ? 1 : 0, glow: st.glow, hit: [0, 0, st.hit || 0] });
+    full(P.world, F.s, [A.t, B.t], { mixv: st.mix || 0, hzA: A.hz, hzB: B.hz, vp: st.vp, asp: this.w / this.h, time: st.time, play: st.play || 0, roll: st.roll || 0, beat: st.beat, energy: st.energy, vivid: st.vivid, nova: st.nova, slide: st.slide || 0, calm: st.calm ? 1 : 0, rays: this.scale > .6 ? 1 : 0, glow: st.glow, hit: [0, 0, st.hit || 0] });
     if (this.q) {
       gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.useProgram(P.quad.p); gl.uniform2f(P.quad.u.res, this.w, this.h); gl.uniform1f(P.quad.u.time, st.time % 1000);
       gl.bindVertexArray(this.vaoQ); gl.bindBuffer(gl.ARRAY_BUFFER, this.vb); gl.bufferSubData(gl.ARRAY_BUFFER, 0, this.data.subarray(0, this.q * 4 * STRIDE)); gl.drawElements(gl.TRIANGLES, this.q * 6, gl.UNSIGNED_SHORT, 0); gl.disable(gl.BLEND); this.q = 0;

@@ -78,7 +78,7 @@ export class AudioEngine {
       this.pool = new Pool();
       this.booting = this.pool.run({ impulse: 1 }, this.ctx.sampleRate).then(async (ir) => {
         this.desk = new Desk(this.ctx, this.toBuffer(ir));
-        await this.load([{ i: 'thud' }, { i: 'tick' }, { i: 'nova' }]); this.ready = true;
+        await this.load([{ i: 'thud' }, { i: 'tick' }, { i: 'nova' }, { i: 'whoosh' }]); this.ready = true;
       });
     }
     if (this.ctx.state !== 'running' && !this.held) this.ctx.resume().catch(() => {});
@@ -95,8 +95,10 @@ export class AudioEngine {
     const kit = comp.song.kit, jobs = [];
     for (const e of comp.events) { jobs.push(e.job = eventJob(e, kit)); }
     for (const n of comp.notes) { jobs.push(n.job = noteJob(n)); jobs.push(noteJob({ ...n, m: n.harm })); }
+    for (const n of comp.counter) jobs.push(noteJob(n));
+    for (const s of comp.solos) for (const m of s.pool) jobs.push({ i: s.lead, m, d: .3 });
     if (comp.song.rain) jobs.push({ i: 'rain' });
-    const keep = new Set([...jobs, { i: 'thud' }, { i: 'tick' }, { i: 'nova' }].map(keyOf));
+    const keep = new Set([...jobs, { i: 'thud' }, { i: 'tick' }, { i: 'nova' }, { i: 'whoosh' }].map(keyOf));
     for (const k of this.cache.keys()) if (!keep.has(k)) this.cache.delete(k); // phones have little memory
     await this.load(jobs, onProgress);
   }
@@ -139,6 +141,12 @@ export class AudioEngine {
     const t = Math.max(when, this.ctx.currentTime), h = this.keep(this.desk.note(n, b, t, vol));
     if (octave) this.keep(this.desk.play(b, this.desk.bus.lead, t, vol * .22, { rate: 2 }));
     return h;
+  }
+  // reward for a clean flick: harmony, then sparkle an octave up
+  flourish(n) {
+    const c = this.ctx.currentTime, b = this.get(noteJob(n)), h = this.get(noteJob({ ...n, m: n.harm })), L = this.desk.bus.lead; this.fx('whoosh', .8);
+    if (h) { this.keep(this.desk.play(h, L, c + .02, .45, { pan: -.4 })); this.keep(this.desk.play(h, L, c + .13, .28, { rate: 2, pan: .4 })); }
+    if (b) { this.keep(this.desk.play(b, L, c + .075, .32, { rate: 2, pan: .3 })); this.keep(this.desk.play(b, L, c + .19, .16, { rate: 4, pan: -.3 })); }
   }
   fx(i, vol = 1, rate = 1) { const b = this.get({ i }); if (b && this.desk) this.desk.play(b, this.desk.bus.ui, this.ctx.currentTime, vol, { rate }); }
   release(h) { if (h) { const n = this.ctx.currentTime; h.g.gain.setTargetAtTime(0, n, .05); try { h.s.stop(n + .3); } catch { /* ended */ } } }
