@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Skysong</title>
+<meta name="description" content="A rhythm game where every right tap plays a note, and a good run plays the whole melody. Works offline.">
+<meta name="theme-color" content="#0b0630">
+<meta property="og:title" content="Skysong"><meta property="og:description" content="Tap the lights, play the melody, draw it in the sky."><meta property="og:image" content="https://sounds.wbg.gg/icons/icon-512.png"><meta property="og:url" content="https://sounds.wbg.gg/">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/favicon.png"><link rel="apple-touch-icon" href="./icons/icon-180.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Skysong">
+<link rel="preload" href="./fonts/unbounded.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./js/main.js"></script>
+</head>
+<body data-screen="title">
+<canvas id="view" aria-hidden="true"></canvas>
+<p id="boot">Loading</p>
+
+<main id="title" class="screen">
+  <h1>Skysong</h1>
+  <div class="foot">
+    <p>Tap the lights. Play the melody.</p>
+    <button id="start" class="primary">Start</button>
+    <button class="install quiet" hidden>Install for offline play</button>
+  </div>
+</main>
+
+<main id="menu" class="screen" inert>
+  <header><span class="brand">Skysong</span><span><button class="install quiet" hidden>Install</button><button id="setBtn" class="icon" aria-label="Settings"><svg viewBox="0 0 24 24"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg></button></span></header>
+  <button id="prev" class="icon side" aria-label="Previous song"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button id="next" class="icon side" aria-label="Next song"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+  <section class="foot">
+    <div id="card" aria-live="polite">
+      <p id="mGenre"></p><h2 id="mTitle"></h2><p id="mFrom"></p>
+      <p class="line"><span id="mLevel" role="img"></span><span id="mBest"></span></p>
+    </div>
+    <div id="diffs" role="group" aria-label="Difficulty"></div>
+    <div class="row"><button id="listen" class="secondary">Listen</button><button id="playBtn" class="primary">Play</button></div>
+    <nav id="dots" aria-label="Songs"></nav>
+  </section>
+</main>
+
+<main id="load" class="screen" inert><div id="ring"><span id="loadPct">0%</span></div><p>Tuning the instruments for</p><h2 id="loadName"></h2></main>
+
+<main id="play" class="screen" inert>
+  <div id="prog"></div>
+  <div class="hud"><div><div id="score">0</div><div id="novabar"><i id="meter"></i></div></div><button id="pauseBtn" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button></div>
+  <div id="layer"></div>
+  <div id="combo"><span id="comboN">0</span><small id="mult">×1</small></div>
+  <div id="judge"></div><div id="hint" role="status"></div>
+</main>
+
+<main id="pause" class="screen" inert><p>Paused</p><h2 id="pName"></h2><button id="resume" class="primary">Resume</button><button id="restart" class="secondary">Start over</button><button id="leave" class="quiet">Choose another song</button></main>
+
+<main id="result" class="screen" inert>
+  <div class="top"><div><h2 id="rTitle"></h2><p id="rDiff"></p></div><div id="rRank"></div></div>
+  <canvas id="sky" role="img" aria-label="The constellation you played"></canvas>
+  <div id="rScore"></div><p id="rNote"></p>
+  <dl id="rStats"></dl><p id="rTip"></p>
+  <div class="row"><button id="again" class="primary">Play again</button><button id="next2" class="secondary">Next song</button></div>
+  <div class="row"><button id="share" class="quiet">Share this sky</button><button id="home" class="quiet">All songs</button></div>
+</main>
+
+<dialog id="settings"><h2>Settings</h2>
+  <label class="set"><span>Note speed <output id="sSpeedV"></output></span><input id="sSpeed" type="range" min="0.6" max="2" step="0.1"></label>
+  <label class="set"><span>Sound sync <output id="sOffV"></output></span><input id="sOff" type="range" min="-100" max="400" step="5"></label>
+  <button id="calBtn" class="secondary">Sync by tapping</button><p id="calMsg" role="status"></p>
+  <label class="tog"><span>Vibration<small>Android only</small></span><input id="sHap" type="checkbox"></label>
+  <label class="tog"><span>Calmer visuals<small>No shaking, softer flashes</small></span><input id="sCalm" type="checkbox"></label>
+  <p class="offline" hidden>Saved on this device. Plays without internet.</p>
+  <button class="primary" data-close>Done</button>
+</dialog>
+<dialog id="howto"><h2>Install Skysong</h2>
+  <ol class="ios"><li>Open this page in Safari</li><li>Tap the Share button</li><li>Choose Add to Home Screen</li></ol>
+  <ol class="other"><li>Open your browser’s menu</li><li>Choose Install app, or Add to Home screen</li></ol>
+  <p>After that it opens like any app and needs no internet.</p><button class="primary" data-close>Got it</button>
+</dialog>
+<div id="toast" role="status"></div>
+<noscript>Skysong needs JavaScript.</noscript>
+</body>
+</html>
